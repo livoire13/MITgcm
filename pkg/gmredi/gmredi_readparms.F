@@ -42,6 +42,7 @@ C     GM_background_K3dFile :: input file for 3.D GM_background_K
       CHARACTER*(MAX_LEN_MBUF) msgBuf
       INTEGER iUnit
       INTEGER nRetired
+      INTEGER nInvalid
       CHARACTER*(MAX_LEN_FNAM) GM_isopycK3dFile
       CHARACTER*(MAX_LEN_FNAM) GM_background_K3dFile
 CEOP
@@ -57,6 +58,9 @@ C     GM_slopeSqCutoff :: slope^2 cut-off value
      &          GM_iso2dFile, GM_iso1dFile,
      &          GM_bol2dFile, GM_bol1dFile,
      &          GM_K3dRediFile, GM_K3dGMFile,
+     &          GM_useTimeDepK3dGM, GM_useTimeDepK3dRedi,
+     &          GM_K3dTimeInterval, GM_K3dTimeOffset,
+     &          GM_K3dNrecords, GM_K3dPeriodic,
      &          GM_background_K3dFile, GM_isopycK3dFile,
      &          GM_taper_scheme,
      &          GM_maxSlope,
@@ -130,6 +134,12 @@ C--   Default values GM/Redi
       GM_bol1dFile        = ' '
       GM_K3dRediFile      = ' '
       GM_K3dGMFile        = ' '
+      GM_useTimeDepK3dGM   = .FALSE.
+      GM_useTimeDepK3dRedi = .FALSE.
+      GM_K3dTimeInterval   = 2592000. _d 0
+      GM_K3dTimeOffset     = 0. _d 0
+      GM_K3dNrecords       = 12
+      GM_K3dPeriodic       = .TRUE.
       GM_useLeithQG       = .FALSE.
 
 C--   Default values GM/Redi I/O control
@@ -218,6 +228,59 @@ C     Close the open data file
 #else
       CLOSE(iUnit,STATUS='DELETE')
 #endif /* SINGLE_DISK_IO */
+
+C--   Validate time-dependent 3-D GM/Redi input settings.
+      nInvalid = 0
+      IF ( GM_useTimeDepK3dGM ) THEN
+        IF ( GM_K3dGMFile .EQ. ' ' ) THEN
+          WRITE(msgBuf,'(A)')
+     &      'GMREDI_READPARMS: Set GM_K3dGMFile for time-dependent GM'
+          CALL PRINT_ERROR( msgBuf, myThid )
+          nInvalid = nInvalid + 1
+        ENDIF
+#ifndef GM_READ_K3D_GM
+        WRITE(msgBuf,'(A)')
+     &      'GMREDI_READPARMS: Time-dependent GM needs GM_READ_K3D_GM'
+        CALL PRINT_ERROR( msgBuf, myThid )
+        nInvalid = nInvalid + 1
+#endif
+      ENDIF
+      IF ( GM_useTimeDepK3dRedi ) THEN
+        IF ( GM_K3dRediFile .EQ. ' ' ) THEN
+          WRITE(msgBuf,'(A)')
+     &      'GMREDI_READPARMS: Set Redi prefix GM_K3dRediFile'
+          CALL PRINT_ERROR( msgBuf, myThid )
+          nInvalid = nInvalid + 1
+        ENDIF
+#ifndef GM_READ_K3D_REDI
+        WRITE(msgBuf,'(A)')
+     &      'GMREDI_READPARMS: Redi input needs GM_READ_K3D_REDI'
+        CALL PRINT_ERROR( msgBuf, myThid )
+        nInvalid = nInvalid + 1
+#endif
+      ENDIF
+      IF ( GM_useTimeDepK3dGM .OR. GM_useTimeDepK3dRedi ) THEN
+        IF ( GM_K3dTimeInterval .LE. zeroRL ) THEN
+          WRITE(msgBuf,'(A)')
+     &      'GMREDI_READPARMS: GM_K3dTimeInterval must be positive'
+          CALL PRINT_ERROR( msgBuf, myThid )
+          nInvalid = nInvalid + 1
+        ENDIF
+        IF ( GM_K3dNrecords .LT. 1 ) THEN
+          WRITE(msgBuf,'(A)')
+     &      'GMREDI_READPARMS: GM_K3dNrecords must be at least 1'
+          CALL PRINT_ERROR( msgBuf, myThid )
+          nInvalid = nInvalid + 1
+        ENDIF
+      ENDIF
+      IF ( nInvalid .GT. 0 ) THEN
+        WRITE(msgBuf,'(A,I4,A)')
+     &      'GMREDI_READPARMS: ', nInvalid,
+     &      ' invalid time-dependent K3d setting(s)'
+        CALL PRINT_ERROR( msgBuf, myThid )
+        CALL ALL_PROC_DIE( 0 )
+        STOP 'ABNORMAL END: S/R GMREDI_READPARMS'
+      ENDIF
 
 C     Default value for GM_isopycK is equal to GM_background_K :
       IF (GM_isopycK.EQ.-999.) GM_isopycK = GM_background_K

@@ -40,6 +40,14 @@ C     === Local variables ===
       INTEGER i,j,k
       INTEGER bi,bj
 
+C--   Reset cache for time-dependent 3-D GM/Redi coefficients.
+      _BEGIN_MASTER( myThid )
+      GM_K3dRecLo = 0
+      GM_K3dRecHi = 0
+      GM_K3dCacheReady = .FALSE.
+      _END_MASTER( myThid )
+      _BARRIER
+
 C--   Initialize arrays in common blocks :
       DO bj = myByLo(myThid), myByHi(myThid)
        DO bi = myBxLo(myThid), myBxHi(myThid)
@@ -105,7 +113,8 @@ C--   Initialize 3-D Isopycnal diffusivity in common block
        ENDDO
       ENDDO
 C--   Read 3-D Isopycnal diffusivity from file
-      IF ( GM_K3dRediFile .NE. ' ' ) THEN
+      IF ( GM_K3dRediFile .NE. ' ' .AND.
+     &     .NOT.GM_useTimeDepK3dRedi ) THEN
        CALL READ_FLD_XYZ_RL( GM_K3dRediFile, ' ',
      &                       GM_inpK3dRedi, 0, myThid )
        CALL EXCH_XYZ_RL( GM_inpK3dRedi, myThid )
@@ -127,7 +136,8 @@ C--   Initialize 3-D Thickness diffusivity in common block
        ENDDO
       ENDDO
 C--   Read 3-D Thickness diffusivity from file
-      IF ( GM_K3dGMFile .NE. ' ' ) THEN
+      IF ( GM_K3dGMFile .NE. ' ' .AND.
+     &     .NOT.GM_useTimeDepK3dGM ) THEN
        CALL READ_FLD_XYZ_RL( GM_K3dGMFile, ' ',
      &                       GM_inpK3dGM, 0, myThid )
        CALL EXCH_XYZ_RL( GM_inpK3dGM, myThid )

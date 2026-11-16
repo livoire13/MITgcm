@@ -57,6 +57,9 @@ C     GEOM_vert_struc  :: allow for N2 structure function
       LOGICAL GM_useLeithQG
       LOGICAL GM_useGEOM
       LOGICAL GEOM_vert_struc
+      LOGICAL GM_useTimeDepK3dGM
+      LOGICAL GM_useTimeDepK3dRedi
+      LOGICAL GM_K3dPeriodic
       COMMON /GM_PARAMS_L/
      &                   GM_AdvForm, GM_AdvSeparate,
      &                   GM_useBVP,  GM_useSubMeso,
@@ -67,16 +70,19 @@ C     GEOM_vert_struc  :: allow for N2 structure function
      &                   GM_Bates_ThickSheet, GM_Bates_surfK,
      &                   GM_Bates_constRedi,
      &                   GM_useLeithQG,
-     &                   GM_useGEOM, GEOM_vert_struc
+     &                   GM_useGEOM, GEOM_vert_struc,
+     &                   GM_useTimeDepK3dGM, GM_useTimeDepK3dRedi,
+     &                   GM_K3dPeriodic
 
 C--   GM/Redi Integer-type parameters
 C     GM_BVP_modeNumber :: vertical mode number used for speed "c" in BVP transport
 C     GM_Bates_NModes :: number of vertical modes used for calculating Xi in GM_BatesK3d
       INTEGER GM_BVP_modeNumber
+      INTEGER GM_K3dNrecords
       INTEGER GM_Bates_NModes
       PARAMETER (GM_Bates_NModes=6)
       COMMON /GM_PARAMS_I/
-     &                   GM_BVP_modeNumber
+     &                   GM_BVP_modeNumber, GM_K3dNrecords
 
 C--   COMMON /GM_PARAMS_C/ GM/Redi Character-type parameters
 C     GM_taper_scheme :: select which tapering/clipping scheme to use
@@ -198,6 +204,8 @@ C     GM_Bates_maxRenorm :: maximum value for the renormalisation factor
       _RL GM_Bates_vecFreq
       _RL GM_Bates_minRenorm
       _RL GM_Bates_maxRenorm
+      _RL GM_K3dTimeInterval
+      _RL GM_K3dTimeOffset
       COMMON /GM_PARAMS_RL/
      &                 GM_isopycK, GM_background_K,
      &                 GM_maxSlope,
@@ -222,7 +230,8 @@ C     GM_Bates_maxRenorm :: maximum value for the renormalisation factor
      &                 GM_Bates_Rmax, GM_Bates_Rmin,
      &                 GM_Bates_minCori, GM_Bates_minN2,
      &                 GM_Bates_surfMinDepth, GM_Bates_vecFreq,
-     &                 GM_Bates_minRenorm, GM_Bates_maxRenorm
+     &                 GM_Bates_minRenorm, GM_Bates_maxRenorm,
+     &                 GM_K3dTimeInterval, GM_K3dTimeOffset
 
       COMMON /GM_PARAMS_RS/
      &                   subMeso_Lmax
@@ -255,12 +264,24 @@ C     GM_bolFac1d  :: 1.D vert. scaling factor [-] of Thickness diffusivity
 C--   COMMON /GM_INP_K3D_REDI/ 3.D background isopycnal (Redi) diffusiv. [m^2/s]
       COMMON /GM_INP_K3D_REDI/ GM_inpK3dRedi
       _RL GM_inpK3dRedi(1-OLx:sNx+OLx,1-OLy:sNy+OLy,Nr,nSx,nSy)
+      _RL GM_K3dRediRec0(1-OLx:sNx+OLx,1-OLy:sNy+OLy,Nr,nSx,nSy)
+      _RL GM_K3dRediRec1(1-OLx:sNx+OLx,1-OLy:sNy+OLy,Nr,nSx,nSy)
+      COMMON /GM_K3D_REDI_BUF/ GM_K3dRediRec0, GM_K3dRediRec1
 #endif
 #ifdef GM_READ_K3D_GM
 C--   COMMON /GM_INP_K3D_GM/   3.D background thickness (GM) diffusivity [m^2/s]
       COMMON /GM_INP_K3D_GM/   GM_inpK3dGM
       _RL GM_inpK3dGM  (1-OLx:sNx+OLx,1-OLy:sNy+OLy,Nr,nSx,nSy)
+      _RL GM_K3dGMRec0(1-OLx:sNx+OLx,1-OLy:sNy+OLy,Nr,nSx,nSy)
+      _RL GM_K3dGMRec1(1-OLx:sNx+OLx,1-OLy:sNy+OLy,Nr,nSx,nSy)
+      COMMON /GM_K3D_GM_BUF/ GM_K3dGMRec0, GM_K3dGMRec1
 #endif
+
+C--   Record cache shared by the time-dependent GM/Redi input routine.
+      INTEGER GM_K3dRecLo, GM_K3dRecHi
+      LOGICAL GM_K3dCacheReady
+      COMMON /GM_K3D_CACHE_I/ GM_K3dRecLo, GM_K3dRecHi
+      COMMON /GM_K3D_CACHE_L/ GM_K3dCacheReady
 
 C---+----1----+----2----+----3----+----4----+----5----+----6----+----7-|--+----|
 C---  GM/Redi tensor elements

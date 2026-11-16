@@ -597,6 +597,14 @@ C--   apply tidal forcing to open boundaries
       ENDIF
 #endif  /* ALLOW_OBCS */
 
+#ifdef ALLOW_GMREDI
+C--   Update prescribed time-dependent GM/Redi fields once before
+C     entering the tile loops.
+      IF ( calcGMRedi ) THEN
+        CALL GMREDI_UPDATE_K( myTime, myThid )
+      ENDIF
+#endif /* ALLOW_GMREDI */
+
 #ifdef ALLOW_AUTODIFF_TAMC
 C--   HPF directive to help TAF
 CHPF$ INDEPENDENT
